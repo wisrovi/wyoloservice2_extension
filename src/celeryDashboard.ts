@@ -1,10 +1,17 @@
 import * as vscode from 'vscode';
-import * as http from 'http';
+import { ClusterApiClient, InvokerNode, ClusterTask } from './clusterApiClient';
 
-export function openCeleryDashboard(context: vscode.ExtensionContext) {
-    const config = vscode.workspace.getConfiguration('neuralforge');
-    const controlHost = config.get<string>('controlHost', '192.168.10.252');
-    const controlPort = config.get<number>('controlPort', 23442);
+export interface CeleryDashboardSnapshot {
+    host: string;
+    port: number;
+    mlflowPort: number;
+    invokers: InvokerNode[];
+    runningTasks: ClusterTask[];
+    pendingTasks: ClusterTask[];
+}
+
+export async function openCeleryDashboard(context: vscode.ExtensionContext) {
+    const client = ClusterApiClient.getInstance();
 
     const panel = vscode.window.createWebviewPanel(
         'celeryDashboard',
@@ -13,16 +20,44 @@ export function openCeleryDashboard(context: vscode.ExtensionContext) {
         { enableScripts: true }
     );
 
-    panel.webview.html = getDashboardHtml(controlHost, controlPort);
+    const refreshDashboard = async () => {
+        const host = client.getControlHost();
+        const port = client.getControlPort();
+        const mlflowPort = client.getMlflowPort();
+        let invokers: InvokerNode[] = [];
+        let runningTasks: ClusterTask[] = [];
+        let pendingTasks: ClusterTask[] = [];
+        try {
+            invokers = (await client.fetchInvokers()).filter(
+                inv => inv.worker_ip !== '192.168.10.252' && !String(inv.hostname || '').includes('NAS_Train_service')
+            );
+            const tasks = await client.fetchTasks();
+            runningTasks = tasks.running;
+            pendingTasks = tasks.pending;
+        } catch {
+            // Render offline-tolerant snapshot
+        }
+        panel.webview.html = getDashboardHtml({
+            host,
+            port,
+            mlflowPort,
+            invokers,
+            runningTasks,
+            pendingTasks
+        });
+    };
+
+    await refreshDashboard();
 
     panel.webview.onDidReceiveMessage(
-        message => {
+        async message => {
             switch (message.command) {
                 case 'cancelStudy':
-                    vscode.window.showWarningMessage('Stopping study across invokers via API...');
+                    await vscode.commands.executeCommand('neuralforge.cancelStudy', message.studyId);
+                    await refreshDashboard();
                     break;
                 case 'refresh':
-                    panel.webview.html = getDashboardHtml(controlHost, controlPort);
+                    await refreshDashboard();
                     break;
             }
         },
@@ -31,7 +66,13 @@ export function openCeleryDashboard(context: vscode.ExtensionContext) {
     );
 }
 
-function getDashboardHtml(host: string, port: number): string {
+export function getDashboardHtml(snapshot: CeleryDashboardSnapshot): string {
+    const { host, port, mlflowPort, invokers, runningTasks, pendingTasks } = snapshot;
+    const mlflowUrl = `http://${host}:${mlflowPort}`;
+    const nodeTags = invokers.length > 0
+        ? invokers.map(inv => `<span class="node-tag">${inv.worker_ip} (${inv.physical?.gpu_model || inv.status})</span>`).join('')
+        : '<span class="node-tag">No live GPU invokers detected</span>';
+
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -39,9 +80,9 @@ function getDashboardHtml(host: string, port: number): string {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Celery Mission Control</title>
     <style>
-        body { 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
-            padding: 20px; 
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 20px;
             background-color: var(--vscode-editor-background);
             color: var(--vscode-editor-foreground);
         }
@@ -65,11 +106,11 @@ function getDashboardHtml(host: string, port: number): string {
             padding: 18px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         }
-        .card h3 { 
-            margin-top: 0; 
-            color: var(--vscode-textLink-foreground); 
-            display: flex; 
-            align-items: center; 
+        .card h3 {
+            margin-top: 0;
+            color: var(--vscode-textLink-foreground);
+            display: flex;
+            align-items: center;
             gap: 8px;
         }
         .status-active { color: var(--vscode-testing-iconPassed); font-weight: bold; }
@@ -112,37 +153,33 @@ function getDashboardHtml(host: string, port: number): string {
             <button class="btn" onclick="refresh()">🔄 Refresh Live Telemetry</button>
         </div>
     </div>
-    
+
     <div class="dashboard-grid">
         <div class="card">
             <h3>🖥️ Manager Infrastructure</h3>
             <p>Host: <strong>${host}:${port}</strong></p>
-            <p>Cluster Status: <span class="status-active">● Connected & Online</span></p>
+            <p>Cluster Status: <span class="status-active">● Live API Polling</span></p>
             <p>Broker: <code>redis://${host}:23437/0</code></p>
-            <p>Samba CIFS Datasets: <strong>Mounted (/data/datasets)</strong></p>
+            <p>Samba CIFS Datasets: <strong>//${host}/datasets (Port 23449)</strong></p>
         </div>
 
         <div class="card">
             <h3>⚡ Distributed GPU Invokers</h3>
-            <p>Active Compute Nodes: <strong>12 Workers Registered</strong></p>
+            <p>Active Compute Nodes: <strong>${invokers.length} Worker(s) Online</strong></p>
             <div style="margin-top: 10px;">
-                <span class="node-tag">192.168.1.40 (4090)</span>
-                <span class="node-tag">192.168.1.68 (3090)</span>
-                <span class="node-tag">192.168.1.72 (3090)</span>
-                <span class="node-tag">192.168.1.110 (3080)</span>
-                <span class="node-tag">192.168.1.54 (3060)</span>
+                ${nodeTags}
             </div>
             <p style="font-size: 12px; color: var(--vscode-descriptionForeground); margin-top: 8px;">
-                Queues: <code>gpus_high</code>, <code>gpus_medium</code>, <code>wyolo_gpu_queue</code>
+                Queues: <code>gpus_high</code>, <code>gpus_medium</code>, <code>gpus_low</code>, <code>wyolo_gpu_queue</code>
             </p>
         </div>
 
         <div class="card">
             <h3>🎯 Active Sweeps & Tasks</h3>
-            <p>Active Study: <strong>Cluster Ready</strong></p>
+            <p>Running Tasks: <strong>${runningTasks.length}</strong> | Queued Tasks: <strong>${pendingTasks.length}</strong></p>
             <p>Kubernetes Admin API: <strong>Port 30001 (NodePort)</strong></p>
-            <p>MLflow Tracking URI: <strong>http://${host}:5000</strong></p>
-            <button class="btn-cancel" onclick="cancel()">Stop Active Sweeps</button>
+            <p>MLflow Tracking URI: <a style="color: var(--vscode-textLink-foreground);" href="${mlflowUrl}"><strong>${mlflowUrl}</strong></a></p>
+            <button class="btn-cancel" onclick="cancel()">Abort / Cancel Study</button>
         </div>
     </div>
 
