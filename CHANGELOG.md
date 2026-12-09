@@ -4,6 +4,13 @@ All notable changes to the "neuralforge" extension will be documented in this fi
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [0.0.12] - 2026-12-09
+### Fixed
+- **Metrics Explorer Webview Crash (`src/metricsExplorer.ts`):** Implemented missing `renderFromData(data)` handler in the Webview script to prevent `ReferenceError` when live trial metrics arrive.
+- **Real MLflow Weights Download (`src/extension.ts`):** Replaced dummy ASCII `.pt` placeholder export in `neuralforge.downloadModelWeights` with real `model_weights/best.pt` HTTP streaming from MLflow (`:23435`), removed NAS manager `192.168.10.252` from GPU worker selection, and fixed `diagnose` to read `res.diagnostic_summary`.
+- **Dataset Validator & Cancellation (`src/datasetValidator.ts`, `src/clusterApiClient.ts`):** Aligned `train_images_count`, `val_images_count`, and `class_names` fields, prevented false `READY FOR DISTRIBUTED TRAINING` banners when validation fails, handled `Cancellation requested` status in `cancelStudy`, and parsed `res.queued` dictionary in `fetchTasks()`.
+- **Service Ports & Docker Test Runner (`package.json`, `src/globalTools.ts`, `src/celeryDashboard.ts`, `run_tests.sh`, `coverage.sh`):** Updated default MLflow port to `23435`, Samba host to `192.168.10.252`, `sambaUser` to `wisrovi`, and updated Docker test runners to compile TypeScript and execute `pytest` validation cleanly.
+
 ## [0.0.11] - 2026-11-03
 ### Added
 - **Fail-Fast Pre-Flight Training Rejection (Rechazo al Vuelo):**
