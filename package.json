@@ -2,7 +2,7 @@
   "name": "neuralforge",
   "displayName": "NeuralForge AI: YOLO & Cluster MLOps Suite",
   "description": "Enterprise AI MLOps suite for distributed YOLO26/v8 training, Optuna hyperparameter optimization, real-time Celery/Kubernetes cluster monitoring, Explainable AI (Eigen-CAM heatmaps, Deletion AUC), and MLflow artifact management.",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "publisher": "wirovi",
   "repository": {
     "type": "git",
@@ -232,13 +232,13 @@
         },
         "neuralforge.adminPassword": {
           "type": "string",
-          "default": "wyoloservice",
+          "default": "<your_password>",
           "description": "Password for Cluster Admin API authentication."
         },
         "neuralforge.mlflowPort": {
           "type": "number",
-          "default": 5000,
-          "description": "Port of the MLflow Tracking Server for artifacts and experiment metrics (default 5000)."
+          "default": 23435,
+          "description": "Port of the MLflow Tracking Server for artifacts and experiment metrics (default 23435)."
         },
         "neuralforge.defaultModel": {
           "type": "string",
@@ -247,12 +247,12 @@
         },
         "neuralforge.sambaHost": {
           "type": "string",
-          "default": "192.168.10.250",
+          "default": "192.168.10.252",
           "description": "Host IP or hostname of the remote Samba CIFS storage server."
         },
         "neuralforge.sambaUser": {
           "type": "string",
-          "default": "cifs_worker",
+          "default": "wisrovi",
           "description": "Username for mounting remote Samba CIFS datasets."
         }
       }
@@ -325,7 +325,7 @@
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
     "lint": "eslint src",
     "test": "vscode-test",
-    "install:all": "npm run --prefix . package && npx @vscode/vsce package --no-dependencies && code --install-extension neuralforge-0.0.3.vsix --force 2>/dev/null || true && antigravity --install-extension neuralforge-0.0.3.vsix --force 2>/dev/null || true"
+    "install:all": "npm run --prefix . package && npx @vscode/vsce package --no-dependencies && code --install-extension neuralforge-0.0.12.vsix --force 2>/dev/null || true && antigravity --install-extension neuralforge-0.0.12.vsix --force 2>/dev/null || true"
   },
   "devDependencies": {
     "@types/vscode": "^1.80.0",
