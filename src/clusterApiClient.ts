@@ -646,6 +646,34 @@ export class ClusterApiClient {
     }
 
     /**
+     * Lists MLflow artifact files under a relative artifact directory (e.g. `extras/report` or `extras/xai`).
+     */
+    public async listMlflowArtifacts(
+        studyOrRunId: string,
+        dirPath: string = 'extras/report'
+    ): Promise<{ runId: string; files: Array<{ path: string; is_dir: boolean; file_size?: number }> }> {
+        const mlflowHost = this.getControlHost();
+        const mlflowPort = this.getMlflowPort();
+        const runCandidates = await this.resolveMlflowRunId(studyOrRunId);
+        for (const runId of runCandidates) {
+            try {
+                const res = await this.httpRequest({
+                    host: mlflowHost,
+                    port: mlflowPort,
+                    path: `/api/2.0/mlflow/artifacts/list?run_id=${encodeURIComponent(runId)}&path=${encodeURIComponent(dirPath)}`,
+                    method: 'GET'
+                });
+                if (res && Array.isArray(res.files)) {
+                    return { runId, files: res.files };
+                }
+            } catch {
+                // try next candidate
+            }
+        }
+        return { runId: runCandidates[0] || studyOrRunId, files: [] };
+    }
+
+    /**
      * Queries authenticated Cluster Admin API for optimal GPU compute node, falling back to live invokers.
      */
     public async recommendNode(minVramGb: number = 8.0, batchSize: number = 16): Promise<{ node: string; detail: string }> {
