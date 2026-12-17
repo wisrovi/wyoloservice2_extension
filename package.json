@@ -2,7 +2,8 @@
   "name": "neuralforge",
   "displayName": "NeuralForge AI: YOLO & Cluster MLOps Suite",
   "description": "Enterprise AI MLOps suite for distributed YOLO26/v8 training, Optuna hyperparameter optimization, real-time Celery/Kubernetes cluster monitoring, Explainable AI (Eigen-CAM heatmaps, Deletion AUC), and MLflow artifact management.",
-  "version": "0.0.12",
+  "version": "2.1.0",
+  "homepage": "https://neuralforge.wisrovi.dev/",
   "publisher": "wirovi",
   "repository": {
     "type": "git",
@@ -133,7 +134,12 @@
       },
       {
         "command": "neuralforge.global.openCodeChat",
-        "title": "NeuralForge (Global): Launch OpenCode AI Assistant Chat",
+        "title": "NeuralForge (Global): Launch Offline Ollama AI Assistant",
+        "category": "NeuralForge"
+      },
+      {
+        "command": "neuralforge.downloadExecutiveReport",
+        "title": "NeuralForge: Download Executive Report (PDF, DOCX, HTML & config_train.yaml)",
         "category": "NeuralForge"
       },
       {
@@ -325,7 +331,7 @@
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
     "lint": "eslint src",
     "test": "vscode-test",
-    "install:all": "npm run --prefix . package && npx @vscode/vsce package --no-dependencies && code --install-extension neuralforge-0.0.12.vsix --force 2>/dev/null || true && antigravity --install-extension neuralforge-0.0.12.vsix --force 2>/dev/null || true"
+    "install:all": "npm run --prefix . package && npx @vscode/vsce package --no-dependencies && code --install-extension neuralforge-2.0.0.vsix --force 2>/dev/null || true && antigravity --install-extension neuralforge-2.0.0.vsix --force 2>/dev/null || true"
   },
   "devDependencies": {
     "@types/vscode": "^1.80.0",
