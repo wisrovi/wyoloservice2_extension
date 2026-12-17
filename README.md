@@ -7,7 +7,8 @@
 
 # 🚀 NeuralForge Studio: YOLO & Cluster MLOps Suite
 
-[![Version](https://img.shields.io/badge/version-0.0.12-blue.svg)](https://github.com/wisrovi/wyoloservice2_extension)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](https://github.com/wisrovi/wyoloservice2_extension)
+[![Website](https://img.shields.io/badge/Website-neuralforge.wisrovi.dev-06B6D4.svg)](https://neuralforge.wisrovi.dev/)
 [![VSCode](https://img.shields.io/badge/VSCode-^1.80.0-informational.svg)](https://code.visualstudio.com/)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Ecosystem](https://img.shields.io/badge/Ecosystem-train__service2-success.svg)](https://github.com/wisrovi)
