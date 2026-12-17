@@ -665,6 +665,49 @@ metadata:
 		openChatAssistant(context);
 	});
 
+	const disposableExecReport = vscode.commands.registerCommand('neuralforge.downloadExecutiveReport', async (studyId?: string) => {
+		if (!studyId) {
+			studyId = await vscode.window.showInputBox({
+				prompt: 'Enter Study ID or MLflow Run UUID to download extras/report/* (PDF, DOCX, HTML & config_train.yaml)',
+				placeHolder: 'e.g. d745c929-8220-4679-b4a0-3dbae51663b4'
+			});
+		}
+		if (!studyId) { return; }
+		const workspaceFolders = vscode.workspace.workspaceFolders;
+		if (!workspaceFolders || workspaceFolders.length === 0) {
+			vscode.window.showErrorMessage('Open a workspace folder before downloading reports.');
+			return;
+		}
+		const targetDir = path.join(workspaceFolders[0].uri.fsPath, 'neuralforge_reports', studyId.trim().slice(0, 12));
+		fs.mkdirSync(targetDir, { recursive: true });
+		await vscode.window.withProgress(
+			{ location: vscode.ProgressLocation.Notification, title: `Downloading NeuralForge AI report for ${studyId}...`, cancellable: false },
+			async () => {
+				const client = ClusterApiClient.getInstance();
+				const listed = await client.listMlflowArtifacts(studyId!.trim(), 'extras/report');
+				const wanted = listed.files.filter(f => !f.is_dir && /\.(pdf|docx|html|ya?ml)$/i.test(f.path));
+				if (wanted.length === 0) {
+					vscode.window.showWarningMessage(`No extras/report artifacts found for '${studyId}'.`);
+					return;
+				}
+				let downloaded = 0;
+				let yamlPath = '';
+				for (const f of wanted) {
+					const dl = await client.downloadMlflowArtifact(listed.runId, f.path);
+					const dest = path.join(targetDir, path.basename(f.path));
+					fs.writeFileSync(dest, dl.buffer);
+					downloaded++;
+					if (dest.endsWith('config_train.yaml')) { yamlPath = dest; }
+				}
+				vscode.window.showInformationMessage(`Downloaded ${downloaded} report artifacts to ${targetDir}`);
+				if (yamlPath) {
+					const doc = await vscode.workspace.openTextDocument(yamlPath);
+					await vscode.window.showTextDocument(doc);
+				}
+			}
+		);
+	});
+
 	context.subscriptions.push(
 		disposableGuided,
 		disposableRefreshAll,
@@ -690,7 +733,8 @@ metadata:
 		disposableCreateYamlPrompt,
 		disposablePreviewEDA,
 		disposableDashboard,
-		disposableChat
+		disposableChat,
+		disposableExecReport
 	);
 
 	// Register separate tools
