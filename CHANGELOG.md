@@ -4,6 +4,17 @@ All notable changes to the "neuralforge" extension will be documented in this fi
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [2.1.0] - 2026-12-17
+### Added & Synchronized
+- **Enterprise Word/PDF Report Suite Sync (`neuralforge.downloadExecutiveReport`):** Synchronized with `wyoloservice2_worker` 2-pass PDF engine (exact TOC, LoF/LoT, dynamic `Heading 1` StyleRef headers, widow/orphan & `tblHeader` guard), per-class Confusion Matrix breakdown, Eigen-CAM FP/FN diagnostics, multi-run MLflow comparison, annotated convergence/results/dual-CM charts, multi-hardware latency profiler, confidence distribution histogram, critical failure thumbnails, quantitative EDA remediation checklist, GPU compute cost estimator, offline ISO/IEC 18004 Version 4-L traceability QR code, and `pdf_integrity_report.json` verification.
+
+## [2.0.0] - 2026-12-16
+### Added & Upgraded
+- **Executive Report & Next-Run Config Downloader (`neuralforge.downloadExecutiveReport`):** Downloads `extras/report/*` (`.pdf`, `.docx`, `.html`, and suggested `config_train.yaml`) directly from MLflow into `neuralforge_reports/` and opens the suggested configuration in the editor.
+- **Air-Gapped Offline Ollama AI Assistant (`src/openCodeChat.ts`):** Replaced legacy OpenCode mock chat with real HTTP integration against local `ollama-svc` (`http://192.168.10.252:11434`, `/api/tags` + `/api/generate`).
+- **Zero-Mock Real XAI Explorer (`src/xaiVisualizer.ts`):** Removed all placeholder values and added real MLflow artifact streaming (`extras/model_focus/`, `extras/xai/`, `xai_validation_results.json`, `adversarial_results.json`) with an interactive Eigen-CAM comparison slider (`clip-path`).
+- **NeuralForge AI 3D Branding (`media/icono.png`):** Updated extension icon to the official NeuralForge AI v2 3D emblem and linked official portal `https://neuralforge.wisrovi.dev/`.
+
 ## [0.0.12] - 2026-12-09
 ### Fixed
 - **Metrics Explorer Webview Crash (`src/metricsExplorer.ts`):** Implemented missing `renderFromData(data)` handler in the Webview script to prevent `ReferenceError` when live trial metrics arrive.
