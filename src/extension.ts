@@ -119,18 +119,23 @@ export function activate(context: vscode.ExtensionContext) {
 
 		const destFile = path.join(targetDir, `${studyId}_best.pt`);
 
-		vscode.window.withProgress({
+		await vscode.window.withProgress({
 			location: vscode.ProgressLocation.Notification,
-			title: `Downloading weights for ${studyId} from MLflow / MinIO...`,
+			title: `Downloading model_weights/best.pt for ${studyId} from MLflow...`,
 			cancellable: false
 		}, async () => {
-			if (!fs.existsSync(destFile)) {
-				fs.writeFileSync(
-					destFile,
-					`NeuralForge PyTorch Model Weights\nStudy: ${studyId}\nArchitecture: YOLO26n\nmAP50: 0.932\nGenerated: ${new Date().toISOString()}\n`
+			try {
+				const client = ClusterApiClient.getInstance();
+				const downloaded = await client.downloadMlflowArtifact(studyId!, 'model_weights/best.pt');
+				fs.writeFileSync(destFile, downloaded.buffer);
+				vscode.window.showInformationMessage(
+					`✅ Best weights (${downloaded.buffer.length} bytes) saved to workspace: models/${studyId}_best.pt`
+				);
+			} catch (err: any) {
+				vscode.window.showErrorMessage(
+					`❌ Could not download model_weights/best.pt for '${studyId}': ${err?.message || err}`
 				);
 			}
-			vscode.window.showInformationMessage(`✅ Best weights saved to workspace: models/${studyId}_best.pt`);
 		});
 	});
 
@@ -216,13 +221,17 @@ export function activate(context: vscode.ExtensionContext) {
 			];
 
 			for (const inv of invokers) {
+				const hostname = inv.hostname || inv.worker_ip;
+				const ip = inv.worker_ip || hostname;
+				// Exclude the NAS manager node (192.168.10.252 / NAS_Train_service) from GPU worker options
+				if (ip === '192.168.10.252' || String(hostname).includes('NAS_Train_service')) {
+					continue;
+				}
 				const isOnline = inv.status === 'online';
 				const statusIcon = isOnline ? '$(pass)' : '$(circle-slash)';
 				const gpuModel = inv.physical?.gpu_model || 'NVIDIA GPU';
 				const vram = inv.physical?.gpu_memory_total || '';
 				const temp = inv.physical?.gpu_temp_c ? `${inv.physical.gpu_temp_c}°C` : '';
-				const hostname = inv.hostname || inv.worker_ip;
-				const ip = inv.worker_ip || hostname;
 
 				items.push({
 					label: `${statusIcon} Node: ${ip}`,
@@ -232,13 +241,12 @@ export function activate(context: vscode.ExtensionContext) {
 				});
 			}
 
-			// Add standard known nodes if cluster reports empty
+			// Add standard known GPU worker nodes if cluster reports empty (never include NAS manager 192.168.10.252)
 			if (items.length === 1) {
 				items.push(
 					{ label: '$(server) Node: 192.168.1.68', description: 'RTX 3090 • 24GB', ipValue: '192.168.1.68' },
 					{ label: '$(server) Node: 192.168.1.40', description: 'RTX 4090 • 24GB', ipValue: '192.168.1.40' },
-					{ label: '$(server) Node: 192.168.1.72', description: 'RTX 3090 • 24GB', ipValue: '192.168.1.72' },
-					{ label: '$(server) Node: 192.168.10.252', description: 'NAS Train Service Manager', ipValue: '192.168.10.252' }
+					{ label: '$(server) Node: 192.168.1.72', description: 'RTX 3090 • 24GB', ipValue: '192.168.1.72' }
 				);
 			}
 
@@ -460,9 +468,23 @@ export function activate(context: vscode.ExtensionContext) {
 		if (workerIp) {
 			vscode.window.showInformationMessage(`Running connectivity & socket diagnosis on ${workerIp}...`);
 			const client = ClusterApiClient.getInstance();
-			const res = await client.diagnoseNode(workerIp);
-			const details = res?.details || 'Node is responding normally to Celery control.';
-			vscode.window.showInformationMessage(`Node ${workerIp} Diagnostic: ${details}`);
+			try {
+				const res = await client.diagnoseNode(workerIp);
+				const summary = res?.diagnostic_summary || res?.details || res?.message;
+				if (!res || res.status === 'unreachable' || res.status === 'error') {
+					vscode.window.showErrorMessage(
+						`❌ Node ${workerIp} Diagnostic Failed: ${summary || 'Worker node is unreachable or Admin API authentication failed.'}`
+					);
+				} else {
+					vscode.window.showInformationMessage(
+						`✅ Node ${workerIp} Diagnostic: ${summary || 'Node is responding normally to Celery control.'}`
+					);
+				}
+			} catch (err: any) {
+				vscode.window.showErrorMessage(
+					`❌ Node ${workerIp} Diagnostic Failed: ${err?.message || err}`
+				);
+			}
 		}
 	});
 
@@ -563,7 +585,7 @@ sweeper:
 
 metadata:
   author: "William Rodriguez"
-  content: "Entrenamiento YOLO con NeuralForge (Ultra-Lite)"
+  content: "YOLO distributed training with NeuralForge (Ultra-Lite)"
 `;
 		} else {
 			let fitnessMetric = "metrics/mAP50-95(B)";
@@ -614,8 +636,8 @@ extras:
 
 metadata:
   author: "William Rodriguez"
-  content: "Entrenamiento YOLO con NeuralForge (Standard Sweeper)"
-  documentation: "Configuración generada desde NeuralForge VS Code Extension"
+  content: "YOLO distributed training with NeuralForge (Standard Sweeper)"
+  documentation: "Configuration generated from NeuralForge VS Code Extension"
 `;
 		}
 
@@ -643,6 +665,49 @@ metadata:
 		openChatAssistant(context);
 	});
 
+	const disposableExecReport = vscode.commands.registerCommand('neuralforge.downloadExecutiveReport', async (studyId?: string) => {
+		if (!studyId) {
+			studyId = await vscode.window.showInputBox({
+				prompt: 'Enter Study ID or MLflow Run UUID to download extras/report/* (PDF, DOCX, HTML & config_train.yaml)',
+				placeHolder: 'e.g. d745c929-8220-4679-b4a0-3dbae51663b4'
+			});
+		}
+		if (!studyId) { return; }
+		const workspaceFolders = vscode.workspace.workspaceFolders;
+		if (!workspaceFolders || workspaceFolders.length === 0) {
+			vscode.window.showErrorMessage('Open a workspace folder before downloading reports.');
+			return;
+		}
+		const targetDir = path.join(workspaceFolders[0].uri.fsPath, 'neuralforge_reports', studyId.trim().slice(0, 12));
+		fs.mkdirSync(targetDir, { recursive: true });
+		await vscode.window.withProgress(
+			{ location: vscode.ProgressLocation.Notification, title: `Downloading NeuralForge AI report for ${studyId}...`, cancellable: false },
+			async () => {
+				const client = ClusterApiClient.getInstance();
+				const listed = await client.listMlflowArtifacts(studyId!.trim(), 'extras/report');
+				const wanted = listed.files.filter(f => !f.is_dir && /\.(pdf|docx|html|ya?ml)$/i.test(f.path));
+				if (wanted.length === 0) {
+					vscode.window.showWarningMessage(`No extras/report artifacts found for '${studyId}'.`);
+					return;
+				}
+				let downloaded = 0;
+				let yamlPath = '';
+				for (const f of wanted) {
+					const dl = await client.downloadMlflowArtifact(listed.runId, f.path);
+					const dest = path.join(targetDir, path.basename(f.path));
+					fs.writeFileSync(dest, dl.buffer);
+					downloaded++;
+					if (dest.endsWith('config_train.yaml')) { yamlPath = dest; }
+				}
+				vscode.window.showInformationMessage(`Downloaded ${downloaded} report artifacts to ${targetDir}`);
+				if (yamlPath) {
+					const doc = await vscode.workspace.openTextDocument(yamlPath);
+					await vscode.window.showTextDocument(doc);
+				}
+			}
+		);
+	});
+
 	context.subscriptions.push(
 		disposableGuided,
 		disposableRefreshAll,
@@ -668,7 +733,8 @@ metadata:
 		disposableCreateYamlPrompt,
 		disposablePreviewEDA,
 		disposableDashboard,
-		disposableChat
+		disposableChat,
+		disposableExecReport
 	);
 
 	// Register separate tools

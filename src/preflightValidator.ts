@@ -13,7 +13,7 @@ export interface PreflightValidationResult {
 
 /**
  * Pre-flight validator for NeuralForge YOLO training configurations.
- * Intercepts submissions "al vuelo" and validates dataset paths, models, and YAML structure
+ * Intercepts submissions on the fly and validates dataset paths, models, and YAML structure
  * before reserving cluster resources or dispatching Celery tasks.
  */
 export async function validateTrainingPreflight(
@@ -184,7 +184,7 @@ export async function validateTrainingPreflight(
 }
 
 /**
- * Handles rejection UI: displays modal error explaining why training was rejected "al vuelo"
+ * Handles rejection UI: displays modal error explaining why training was rejected on the fly
  * and provides navigation straight to the offending line in the YAML file.
  */
 export async function handlePreflightRejection(

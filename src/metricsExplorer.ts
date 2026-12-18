@@ -29,7 +29,7 @@ export function openMetricsExplorer(context: vscode.ExtensionContext, initialStu
     }, undefined, context.subscriptions);
 }
 
-function getMetricsExplorerHtml(studyId: string): string {
+export function getMetricsExplorerHtml(studyId: string): string {
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -261,6 +261,93 @@ function getMetricsExplorerHtml(studyId: string): string {
             axes.setAttribute('stroke', '#444');
             axes.setAttribute('stroke-width', '1');
             svg.appendChild(axes);
+        }
+
+        function pickNumeric(record, keys, fallback) {
+            if (!record || typeof record !== 'object') {
+                return fallback;
+            }
+            for (const key of keys) {
+                const candidate = record[key];
+                if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+                    return candidate;
+                }
+                if (typeof candidate === 'string' && candidate.trim() !== '' && Number.isFinite(Number(candidate))) {
+                    return Number(candidate);
+                }
+                if (record.metrics && typeof record.metrics === 'object' && typeof record.metrics[key] === 'number') {
+                    return record.metrics[key];
+                }
+            }
+            return fallback;
+        }
+
+        function clampUnit(value) {
+            if (!Number.isFinite(value)) {
+                return 0;
+            }
+            return Math.max(0, Math.min(1, value));
+        }
+
+        function renderFromData(data) {
+            if (!Array.isArray(data) || data.length === 0) {
+                loadDemoData();
+                return;
+            }
+
+            const total = data.length;
+            const scaleX = total > 1 ? 100 / (total - 1) : 0;
+
+            const trainBox = [];
+            const valBox = [];
+            const trainCls = [];
+            const map50Series = [];
+            const map5095Series = [];
+            const precSeries = [];
+
+            let bestMap50 = 0;
+            let bestMap5095 = 0;
+            let latestValLoss = 0;
+
+            data.forEach((entry, index) => {
+                const x = index * scaleX;
+                const tBox = pickNumeric(entry, ['train/box_loss', 'train_box_loss', 'box_loss'], 0);
+                const vBox = pickNumeric(entry, ['val/box_loss', 'val_box_loss', 'loss'], tBox);
+                const tCls = pickNumeric(entry, ['train/cls_loss', 'train_cls_loss', 'cls_loss'], 0);
+                const m50 = pickNumeric(entry, ['metrics/mAP50(B)', 'metrics/mAP50(M)', 'map50', 'mAP50', 'fitness', 'value'], 0);
+                const m5095 = pickNumeric(entry, ['metrics/mAP50-95(B)', 'metrics/mAP50-95(M)', 'map50_95', 'mAP50_95'], m50);
+                const prec = pickNumeric(entry, ['metrics/precision(B)', 'precision'], m50);
+
+                trainBox.push({ x, y: clampUnit(tBox) });
+                valBox.push({ x, y: clampUnit(vBox) });
+                trainCls.push({ x, y: clampUnit(tCls) });
+                map50Series.push({ x, y: clampUnit(m50) });
+                map5095Series.push({ x, y: clampUnit(m5095) });
+                precSeries.push({ x, y: clampUnit(prec) });
+
+                if (m50 > bestMap50) { bestMap50 = m50; }
+                if (m5095 > bestMap5095) { bestMap5095 = m5095; }
+                latestValLoss = vBox;
+            });
+
+            const map50El = document.getElementById('valMap50');
+            const map5095El = document.getElementById('valMap5095');
+            const boxLossEl = document.getElementById('valBoxLoss');
+            const epochsEl = document.getElementById('valEpochs');
+            if (map50El) { map50El.textContent = bestMap50.toFixed(3); }
+            if (map5095El) { map5095El.textContent = bestMap5095.toFixed(3); }
+            if (boxLossEl) { boxLossEl.textContent = latestValLoss.toFixed(4); }
+            if (epochsEl) { epochsEl.textContent = total + ' / ' + total; }
+
+            drawAxes('lossSvg');
+            renderCurve('lossSvg', trainBox, '#38bdf8');
+            renderCurve('lossSvg', valBox, '#fbbf24');
+            renderCurve('lossSvg', trainCls, '#c084fc');
+
+            drawAxes('metricSvg');
+            renderCurve('metricSvg', map50Series, '#4ade80');
+            renderCurve('metricSvg', map5095Series, '#38bdf8');
+            renderCurve('metricSvg', precSeries, '#f43f5e');
         }
 
         function loadDemoData() {

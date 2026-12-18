@@ -20,8 +20,8 @@ export function openGuidedLauncher(context: vscode.ExtensionContext) {
     const initialSettings = {
         controlHost: config.get<string>('controlHost', '192.168.10.252'),
         controlPort: config.get<number>('controlPort', 23442),
-        sambaHost: context.globalState.get<string>('neuralforge.sambaHost', '192.168.10.250'),
-        sambaUser: context.globalState.get<string>('neuralforge.sambaUser', 'cifs_worker'),
+        sambaHost: context.globalState.get<string>('neuralforge.sambaHost', config.get<string>('sambaHost', '192.168.10.252')),
+        sambaUser: context.globalState.get<string>('neuralforge.sambaUser', config.get<string>('sambaUser', 'wisrovi')),
         sambaPass: context.globalState.get<string>('neuralforge.sambaPass', '')
     };
 
