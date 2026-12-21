@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as http from 'http';
 import * as https from 'https';
 import * as path from 'path';
+import { dispatchTrainingViaTowerIfAlive } from './towerManager';
 
 export interface InvokerPhysical {
     gpu_model?: string;
@@ -120,12 +121,12 @@ export class ClusterApiClient {
 
     public getControlHost(): string {
         const config = vscode.workspace.getConfiguration('neuralforge');
-        return config.get<string>('controlHost', '192.168.10.252');
+        return config.get<string>('controlHost', '192.168.1.71');
     }
 
     public getControlPort(): number {
         const config = vscode.workspace.getConfiguration('neuralforge');
-        return config.get<number>('controlPort', 23442);
+        return config.get<number>('controlPort', 32442);
     }
 
     public getAdminHost(): string {
@@ -300,6 +301,15 @@ export class ClusterApiClient {
         const host = this.getControlHost();
         const port = this.getControlPort();
         const filename = path.basename(filePath);
+        if (!options.workerName && !options.startAt && (!options.mode || options.mode === 'public')) {
+            const towerDispatch = await dispatchTrainingViaTowerIfAlive(yamlContent, filename);
+            if (towerDispatch.handled) {
+                if (towerDispatch.study_id) {
+                    return { success: true, study_id: towerDispatch.study_id, message: towerDispatch.message };
+                }
+                return { success: false, error: towerDispatch.error };
+            }
+        }
         const mode = options.mode || 'public';
         const priority = options.priority || 'medium';
 
