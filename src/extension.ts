@@ -17,9 +17,11 @@ import { TrainingHubProvider } from './trainingHubProvider';
 import { ExperimentsProvider } from './experimentsProvider';
 import { ModelsGalleryProvider } from './modelsGalleryProvider';
 import { openGuidedLauncher } from './guidedLauncher';
+import { initTowerLifecycle } from './towerManager';
 
 export function activate(context: vscode.ExtensionContext) {
 	console.log('NeuralForge AI Studio extension is now active!');
+	initTowerLifecycle(context);
 
 	// 1. Primary Studio Providers (Intuitive Daily User Workflow)
 	const trainingHubProvider = new TrainingHubProvider();
@@ -708,7 +710,150 @@ metadata:
 		);
 	});
 
+	const disposableSmokeTest = vscode.commands.registerCommand('neuralforge.sendSmokeTest', async () => {
+		const choice = await vscode.window.showQuickPick(
+			[
+				{ label: '🔥 All 3 Tasks (Detect + Segment + Classify)', value: 'all', description: 'Full NeuralForge Tower district smoke test (2 epochs each)' },
+				{ label: '📦 Classify (color_ball_classification)', value: 'classify', description: 'Fastest single-task smoke test (2 epochs)' },
+				{ label: '🎯 Detect (component_detection)', value: 'detect', description: 'Object detection smoke test (2 epochs)' },
+				{ label: '🧩 Segment (architecture_segmentation)', value: 'segment', description: 'Instance segmentation smoke test (2 epochs)' },
+			],
+			{ placeHolder: 'Select NeuralForge Smoke Test (Prueba de Flama) to launch' }
+		);
+		if (!choice) { return; }
+
+		const presets: Record<string, { filename: string; yaml: string }> = {
+			detect: {
+				filename: 'smoke_detect.yaml',
+				yaml: [
+					'model: "yolo26n.pt"',
+					'type: "yolo"',
+					'style: "detect"',
+					'train:',
+					'  task: "detect"',
+					'  batch: -1',
+					'  data: "/examples/Deteksi_komponen_elektronik.v1i/data.yaml"',
+					'  epochs: 2',
+					'  imgsz: 640',
+					'  plots: true',
+					'sweeper:',
+					'  version: 1',
+					'  algorithm: optuna',
+					'  direction: maximize',
+					'  study_name: "component_detection"',
+					'  fitness: "metrics/mAP50-95(B)"',
+					'  tune: false',
+					'  sampler: "TPESampler"',
+					'  n_trials: 1',
+					'  search_space:',
+					'    model: ["choice", "yolo26n.pt"]',
+					'    train:',
+					'      imgsz: ["choice", 640]',
+				].join('\n'),
+			},
+			segment: {
+				filename: 'smoke_segment.yaml',
+				yaml: [
+					'model: "yolo26n-seg.pt"',
+					'type: "yolo"',
+					'style: "segment"',
+					'train:',
+					'  task: "segment"',
+					'  batch: -1',
+					'  data: "/examples/ArchitecturePlan/data.yaml"',
+					'  epochs: 2',
+					'  imgsz: 640',
+					'  plots: true',
+					'sweeper:',
+					'  version: 1',
+					'  algorithm: optuna',
+					'  direction: maximize',
+					'  study_name: "architecture_segmentation"',
+					'  fitness: "metrics/mAP50(M)"',
+					'  tune: false',
+					'  sampler: "TPESampler"',
+					'  n_trials: 1',
+					'  search_space:',
+					'    model: ["choice", "yolo26n-seg.pt"]',
+					'    train:',
+					'      imgsz: ["choice", 640]',
+				].join('\n'),
+			},
+			classify: {
+				filename: 'smoke_classify.yaml',
+				yaml: [
+					'model: "yolo26n-cls.pt"',
+					'type: "yolo"',
+					'style: "classify"',
+					'train:',
+					'  task: "classify"',
+					'  batch: -1',
+					'  data: "/examples/colorball.v8i.multiclass/"',
+					'  epochs: 2',
+					'  imgsz: 640',
+					'  plots: true',
+					'sweeper:',
+					'  version: 1',
+					'  algorithm: optuna',
+					'  direction: maximize',
+					'  study_name: "color_ball_classification"',
+					'  fitness: "metrics/accuracy_top1"',
+					'  tune: false',
+					'  sampler: "TPESampler"',
+					'  n_trials: 1',
+					'  search_space:',
+					'    model: ["choice", "yolo26n-cls.pt"]',
+					'    train:',
+					'      imgsz: ["choice", 640]',
+				].join('\n'),
+			},
+		};
+
+		const targets = choice.value === 'all' ? ['detect', 'segment', 'classify'] : [choice.value];
+		const action = await vscode.window.showQuickPick(
+			[
+				{ label: '🚀 Launch Immediately (As-Is)', value: 'launch', description: 'Submit smoke test directly to NeuralForge Tower / Cluster' },
+				{ label: '📝 Open YAML in Editor to Customize', value: 'edit', description: 'Edit n_trials, epochs, or model before launching' },
+			],
+			{ placeHolder: 'Launch as-is or customize YAML in editor?' }
+		);
+		if (!action) { return; }
+
+		if (action.value === 'edit') {
+			for (const t of targets) {
+				const p = presets[t];
+				const doc = await vscode.workspace.openTextDocument({ language: 'yaml', content: p.yaml + '\n' });
+				await vscode.window.showTextDocument(doc, { preview: false });
+			}
+			vscode.window.showInformationMessage('Smoke test YAML opened. Edit n_trials/epochs and click "🚀 Launch Training" or run NeuralForge: Submit Training.');
+			return;
+		}
+
+		const client = ClusterApiClient.getInstance();
+		await vscode.window.withProgress(
+			{ location: vscode.ProgressLocation.Notification, title: 'Launching NeuralForge Smoke Test...', cancellable: false },
+			async () => {
+				const studyIds: string[] = [];
+				for (const t of targets) {
+					try {
+						const p = presets[t];
+						const res = await client.submitTraining(p.filename, p.yaml);
+						if (res?.study_id) { studyIds.push(res.study_id); }
+					} catch (err: any) {
+						vscode.window.showErrorMessage(`Smoke test (${t}) failed: ${err?.message || err}`);
+					}
+				}
+				if (studyIds.length > 0) {
+					vscode.window.showInformationMessage(`🔥 Smoke test launched! Study IDs: ${studyIds.join(', ')}`);
+					clusterProvider.refresh();
+					experimentsProvider.refresh();
+				}
+			}
+		);
+	});
+
 	context.subscriptions.push(
+		disposableSmokeTest,
 		disposableGuided,
 		disposableRefreshAll,
 		disposableDownloadWeights,
