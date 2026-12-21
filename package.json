@@ -2,7 +2,7 @@
   "name": "neuralforge",
   "displayName": "NeuralForge AI: YOLO & Cluster MLOps Suite",
   "description": "Enterprise AI MLOps suite for distributed YOLO26/v8 training, Optuna hyperparameter optimization, real-time Celery/Kubernetes cluster monitoring, Explainable AI (Eigen-CAM heatmaps, Deletion AUC), and MLflow artifact management.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "homepage": "https://neuralforge.wisrovi.dev/",
   "publisher": "wirovi",
   "repository": {
@@ -33,7 +33,9 @@
     "deep-learning",
     "computer-vision"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
@@ -143,6 +145,12 @@
         "category": "NeuralForge"
       },
       {
+        "command": "neuralforge.sendSmokeTest",
+        "title": "NeuralForge: Send Smoke Test (Prueba de Flama)",
+        "category": "NeuralForge",
+        "icon": "$(flame)"
+      },
+      {
         "command": "neuralforge.submitTraining",
         "title": "NeuralForge: Submit YAML Training Configuration to Cluster",
         "category": "NeuralForge"
@@ -206,6 +214,21 @@
         "command": "neuralforge.changeFitnessMetric",
         "title": "NeuralForge: Change Target Fitness Optimization Metric",
         "category": "NeuralForge"
+      },
+      {
+        "command": "neuralforge.tower.start",
+        "title": "NeuralForge: Start Tower Companion (Background)",
+        "category": "NeuralForge"
+      },
+      {
+        "command": "neuralforge.tower.stop",
+        "title": "NeuralForge: Stop Tower Companion",
+        "category": "NeuralForge"
+      },
+      {
+        "command": "neuralforge.tower.menu",
+        "title": "NeuralForge: Tower Companion Menu",
+        "category": "NeuralForge"
       }
     ],
     "configuration": {
@@ -213,13 +236,13 @@
       "properties": {
         "neuralforge.controlHost": {
           "type": "string",
-          "default": "192.168.10.252",
+          "default": "192.168.1.71",
           "description": "Host IP or hostname of the NeuralForge Manager / Control Server."
         },
         "neuralforge.controlPort": {
           "type": "number",
-          "default": 23442,
-          "description": "REST API port of the NeuralForge Control Server (default 23442)."
+          "default": 32442,
+          "description": "REST API port of the NeuralForge Control Server (default 32442)."
         },
         "neuralforge.k8sAdminPort": {
           "type": "number",
@@ -245,6 +268,37 @@
           "type": "number",
           "default": 23435,
           "description": "Port of the MLflow Tracking Server for artifacts and experiment metrics (default 23435)."
+        },
+        "neuralforge.mlflowHost": {
+          "type": "string",
+          "default": "192.168.10.252",
+          "description": "Host IP or hostname of the MLflow Tracking Server."
+        },
+        "neuralforge.tower.startupMode": {
+          "type": "string",
+          "enum": ["ask", "auto", "manual"],
+          "default": "ask",
+          "description": "Whether to automatically start NeuralForge Tower daemon when opening VS Code."
+        },
+        "neuralforge.tower.port": {
+          "type": "number",
+          "default": 48731,
+          "description": "Local HTTP/WebSocket port for the NeuralForge Tower daemon."
+        },
+        "neuralforge.tower.cdnUrl": {
+          "type": "string",
+          "default": "https://wyoloservice2-tower-cdn.wisrovi-rodriguez.workers.dev",
+          "description": "Cloudflare CDN base URL serving version.json and wtower binaries."
+        },
+        "neuralforge.tower.soundEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable subtle construction chimes in NeuralForge Tower."
+        },
+        "neuralforge.tower.wpokemonHookUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Optional local wpokemon productivity webhook URL."
         },
         "neuralforge.defaultModel": {
           "type": "string",
@@ -314,6 +368,12 @@
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "neuralforge.sendSmokeTest",
+          "when": "view == neuralforgeCluster"
+        }
+      ],
       "explorer/context": [
         {
           "command": "neuralforge.launchTraining",
