@@ -4,6 +4,10 @@ All notable changes to the "neuralforge" extension will be documented in this fi
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [2.2.0] - 2026-12-21
+### Added
+- **NeuralForge Tower (`wTower`) Companion Integration (`src/towerManager.ts`):** Added shared `~/.neuralforge/tower.json` sync, Cloudflare CDN auto-installer/updater, detached background daemon lifecycle (`Start` / `Stop` / `Menu`), and Smart Dispatcher routing `POST /train` through `wtower` when active.
+
 ## [2.1.0] - 2026-12-17
 ### Added & Synchronized
 - **Enterprise Word/PDF Report Suite Sync (`neuralforge.downloadExecutiveReport`):** Synchronized with `wyoloservice2_worker` 2-pass PDF engine (exact TOC, LoF/LoT, dynamic `Heading 1` StyleRef headers, widow/orphan & `tblHeader` guard), per-class Confusion Matrix breakdown, Eigen-CAM FP/FN diagnostics, multi-run MLflow comparison, annotated convergence/results/dual-CM charts, multi-hardware latency profiler, confidence distribution histogram, critical failure thumbnails, quantitative EDA remediation checklist, GPU compute cost estimator, offline ISO/IEC 18004 Version 4-L traceability QR code, and `pdf_integrity_report.json` verification.
