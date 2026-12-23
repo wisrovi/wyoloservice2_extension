@@ -295,6 +295,11 @@
           "default": true,
           "description": "Enable subtle construction chimes in NeuralForge Tower."
         },
+        "neuralforge.tower.demoButtonVisible": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the 3D hammer step-by-step 7x10 emulator button in NeuralForge Tower."
+        },
         "neuralforge.tower.wpokemonHookUrl": {
           "type": "string",
           "default": "",
