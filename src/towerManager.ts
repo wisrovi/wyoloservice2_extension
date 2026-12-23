@@ -15,6 +15,7 @@ export interface TowerSettings {
     towerPort: number;
     soundEnabled: boolean;
     discreteMode: boolean;
+    demoButtonVisible: boolean;
     wpokemonHookUrl: string;
     cdnUrl: string;
 }
@@ -39,6 +40,7 @@ export function readTowerSettings(): TowerSettings {
         towerPort: cfg.get<number>('tower.port', 48731),
         soundEnabled: cfg.get<boolean>('tower.soundEnabled', true),
         discreteMode: false,
+        demoButtonVisible: cfg.get<boolean>('tower.demoButtonVisible', false),
         wpokemonHookUrl: cfg.get<string>('tower.wpokemonHookUrl', ''),
         cdnUrl: cfg.get<string>('tower.cdnUrl', 'https://wyoloservice2-tower-cdn.wisrovi-rodriguez.workers.dev'),
     };
